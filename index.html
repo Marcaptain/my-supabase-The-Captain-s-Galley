@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B1D33" />
+    <title>The Captain's Galley</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,400..700;1,9..144,100,400..600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230B1D33' stroke='%23C89B3C' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='%23E0B85C' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23FAF5E8'/%3E%3Cpath d='M32 6v52M6 32h52M13.6 13.6l36.8 36.8M50.4 13.6L13.6 50.4' stroke='%23C89B3C' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app-shell" class="app-shell">
+      <!-- Splash Screen -->
+      <section id="splash-screen" class="splash-screen" aria-label="Welcome to The Captain's Galley">
+        <div class="splash-rope-frame">
+          <div class="splash-emblem" aria-hidden="true">
+            <svg class="helm-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="40" cy="40" r="22" stroke="#E0B85C" stroke-width="4" />
+              <circle cx="40" cy="40" r="7" fill="#0B1D33" stroke="#E0B85C" stroke-width="3.5" />
+              <circle cx="40" cy="40" r="2.5" fill="#FAF5E8" />
+              <path
+                d="M40 7v11M40 62v11M7 40h11M62 40h11M16.7 16.7l7.8 7.8M55.5 55.5l7.8 7.8M63.3 16.7l-7.8 7.8M24.5 55.5l-7.8 7.8"
+                stroke="#E0B85C"
+                stroke-width="3.5"
+                stroke-linecap="round"
+              />
+              <circle cx="40" cy="6" r="2.8" fill="#FAF5E8" />
+              <circle cx="40" cy="74" r="2.8" fill="#FAF5E8" />
+              <circle cx="6" cy="40" r="2.8" fill="#FAF5E8" />
+              <circle cx="74" cy="40" r="2.8" fill="#FAF5E8" />
+              <circle cx="15.5" cy="15.5" r="2.5" fill="#FAF5E8" />
+              <circle cx="64.5" cy="64.5" r="2.5" fill="#FAF5E8" />
+              <circle cx="64.5" cy="15.5" r="2.5" fill="#FAF5E8" />
+              <circle cx="15.5" cy="64.5" r="2.5" fill="#FAF5E8" />
+            </svg>
+          </div>
+          <p class="splash-kicker">Ahoy, Chef</p>
+          <h1 class="splash-title">The Captain's Galley</h1>
+          <p class="splash-subtitle">Charted Recipe Videos &amp; Ship's Pantry</p>
+          <div class="splash-wave" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main App -->
+      <div id="main-app" class="main-app hidden" aria-hidden="true">
+        <!-- Top Header -->
+        <header class="app-header">
+          <div class="header-brand">
+            <span class="header-anchor" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="5" r="2.2" />
+                <line x1="12" y1="7.2" x2="12" y2="21" />
+                <path d="M5 13H2a10 10 0 0 0 20 0h-3" />
+                <path d="M9 10h6" />
+              </svg>
+            </span>
+            <div>
+              <h1 class="header-title">The Captain's Galley</h1>
+              <p id="header-subtitle" class="header-subtitle">All Recipes</p>
+            </div>
+          </div>
+          <button
+            id="header-add-btn"
+            class="brass-icon-btn"
+            type="button"
+            aria-label="Add recipe"
+            title="Add recipe"
+          >
+            <span>+</span>
+          </button>
+        </header>
+
+        <!-- Auth / Setup Notice Banner (only shown if Supabase Anonymous Auth is disabled or offline) -->
+        <div id="auth-banner" class="auth-banner hidden" role="status"></div>
+
+        <!-- Tab Views -->
+        <main id="tab-content" class="tab-content">
+          <!-- Tab 1: Favourites -->
+          <section id="view-favourites" class="tab-view hidden" aria-labelledby="tab-favourites"></section>
+
+          <!-- Tab 2: Videos -->
+          <section id="view-videos" class="tab-view" aria-labelledby="tab-videos"></section>
+
+          <!-- Tab 3: Groceries -->
+          <section id="view-groceries" class="tab-view hidden" aria-labelledby="tab-groceries"></section>
+
+          <!-- Tab 4: Suggestions -->
+          <section id="view-suggestions" class="tab-view hidden" aria-labelledby="tab-suggestions"></section>
+        </main>
+
+        <!-- Floating + Button on All Recipes Tab -->
+        <button id="videos-fab" class="fab-btn" type="button" aria-label="Save a new recipe">
+          <span class="fab-plus">+</span>
+          <span class="fab-label">Add Recipe</span>
+        </button>
+
+        <!-- Bottom Tab Bar (4 tabs: Favourites, All Recipes, Groceries, Suggestions) -->
+        <nav class="bottom-nav" aria-label="Main navigation">
+          <button id="tab-favourites" class="nav-tab" data-tab="favourites" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+            <span>Favourites</span>
+          </button>
+
+          <button id="tab-videos" class="nav-tab active" data-tab="videos" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
+              <polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none" />
+            </svg>
+            <span>All Recipes</span>
+          </button>
+
+          <button id="tab-groceries" class="nav-tab" data-tab="groceries" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 7h12l-1 13H7L6 7z" />
+              <path d="M9 7V5a3 3 0 0 1 6 0v2" />
+            </svg>
+            <span>Groceries</span>
+          </button>
+
+          <button id="tab-suggestions" class="nav-tab" data-tab="suggestions" type="button">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" fill="currentColor" stroke="none" />
+            </svg>
+            <span>Suggestions</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Modal / Bottom Sheet Host -->
+      <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div id="modal-sheet" class="modal-sheet"></div>
+      </div>
+
+      <!-- Full-Screen Favourite Detail Page Overlay -->
+      <div id="detail-overlay" class="detail-overlay hidden" role="dialog" aria-modal="true" aria-label="Recipe Details"></div>
+
+      <!-- Toast Notification -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
