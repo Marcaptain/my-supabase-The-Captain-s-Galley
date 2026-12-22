@@ -1,9 +1,5 @@
 import { supabase, ensureGalleySession } from './supabaseClient.js';
-import {
-  escapeHtml,
-  detectPlatform,
-  sanitizeExternalUrl,
-  deriveThumbnailFromUrl,import { supabase, ensureGalleySession } from './supabaseClient.js';
+
 import {
   escapeHtml,
   detectPlatform,
