@@ -40,6 +40,8 @@ const state = {
   videoTagFilter: '',
   detailRecipeId: null,
   detailDraft: null,
+  extractingRecipe: false,
+  extractNotice: '',
   suggestions: [],
   suggestionsLoading: false,
   suggestionsError: null,
@@ -165,12 +167,17 @@ function openDetailOverlay(recipeId) {
   if (!recipe) return;
 
   state.detailRecipeId = recipe.id;
+  state.extractingRecipe = false;
+  state.extractNotice = '';
   state.detailDraft = {
     thumbnail_url: recipe.thumbnail_url || '',
     notes: recipe.notes || '',
     cooking_time: recipe.cooking_time || '',
     rating: recipe.rating ?? null,
     cooked_it: Boolean(recipe.cooked_it),
+    ingredientScale: 1,
+    editingIngredients: false,
+    checkedIngredients: [],
     ingredients: Array.isArray(recipe.ingredients)
       ? recipe.ingredients.map((i) => ({
           name: String(i.name ?? ''),
@@ -198,12 +205,15 @@ function renderDetailOverlay() {
     state.detailDraft,
     state.pantry,
     state.activeTab,
+    { loading: state.extractingRecipe, notice: state.extractNotice },
   );
 }
 
 function closeDetailOverlay() {
   state.detailRecipeId = null;
   state.detailDraft = null;
+  state.extractingRecipe = false;
+  state.extractNotice = '';
   els.detailOverlay.classList.add('hidden');
   els.detailOverlay.innerHTML = '';
 }
@@ -404,6 +414,111 @@ async function persistDetailPartial(patch, successMessage) {
   if (successMessage) showToast(successMessage);
 }
 
+async function handleExtractRecipeIngredients() {
+  if (!ensureAuthedOrWarn() || !state.detailRecipeId || !state.detailDraft) return;
+  const recipe = state.recipes.find((r) => r.id === state.detailRecipeId);
+  if (!recipe) return;
+
+  state.extractingRecipe = true;
+  state.extractNotice = '';
+  renderDetailOverlay();
+
+  try {
+    const { data, error } = await supabase.functions.invoke('extract-recipe', {
+      body: {
+        url: recipe.url,
+        title: recipe.title,
+        notes: state.detailDraft.notes || recipe.notes || '',
+      },
+    });
+
+    if (error) {
+      let friendly = error.message || 'Could not extract ingredients.';
+      if (error.context && typeof error.context.json === 'function') {
+        try {
+          const payload = await error.context.json();
+          if (payload?.message) friendly = payload.message;
+        } catch {
+          // keep default
+        }
+      }
+      state.extractNotice = friendly;
+      state.extractingRecipe = false;
+      renderDetailOverlay();
+      showToast(friendly, true);
+      return;
+    }
+
+    const extractedIngredients = Array.isArray(data?.ingredients)
+      ? data.ingredients
+          .map((ing) => ({
+            quantity: String(ing.quantity ?? '').trim(),
+            unit: String(ing.unit ?? '').trim(),
+            name: String(ing.name ?? '').trim(),
+          }))
+          .filter((ing) => ing.name.length > 0)
+      : [];
+
+    if (!data?.found || extractedIngredients.length === 0) {
+      state.extractNotice =
+        data?.source_note ||
+        'No ingredients could be read from that link automatically. Paste the recipe caption into Notes and tap Pull Ingredients from Video again.';
+      state.extractingRecipe = false;
+      renderDetailOverlay();
+      showToast('No ingredients detected from link yet.', true);
+      return;
+    }
+
+    const nextCookingTime =
+      state.detailDraft.cooking_time.trim() || String(data.cooking_time ?? '').trim();
+    const extractedSteps = Array.isArray(data.instructions)
+      ? data.instructions.map((s) => String(s ?? '').trim()).filter(Boolean)
+      : [];
+    const nextInstructions =
+      state.detailDraft.instructions.length > 0
+        ? state.detailDraft.instructions
+        : extractedSteps;
+
+    const { data: updated, error: saveErr } = await supabase
+      .from('recipes')
+      .update({
+        ingredients: extractedIngredients,
+        cooking_time: nextCookingTime,
+        instructions: nextInstructions,
+      })
+      .eq('id', recipe.id)
+      .select()
+      .single();
+
+    if (saveErr) {
+      state.extractNotice = `Extracted ${extractedIngredients.length} ingredients, but failed to save: ${saveErr.message}`;
+      state.extractingRecipe = false;
+      renderDetailOverlay();
+      return;
+    }
+
+    state.recipes = state.recipes.map((r) => (r.id === updated.id ? updated : r));
+    state.detailDraft = {
+      ...state.detailDraft,
+      cooking_time: nextCookingTime,
+      ingredients: extractedIngredients,
+      instructions: nextInstructions,
+      editingIngredients: false,
+      checkedIngredients: [],
+    };
+    state.extractingRecipe = false;
+    state.extractNotice = '';
+    renderDetailOverlay();
+    renderActiveView();
+    showToast(`Extracted ${extractedIngredients.length} ingredients from video!`);
+  } catch (err) {
+    state.extractNotice = err instanceof Error ? err.message : 'Unexpected extraction error.';
+    state.extractingRecipe = false;
+    renderDetailOverlay();
+    showToast(state.extractNotice, true);
+  }
+}
+
 async function handleSaveDetailChanges() {
   if (!ensureAuthedOrWarn()) return;
   if (!state.detailRecipeId || !state.detailDraft) return;
@@ -443,6 +558,7 @@ async function handleSaveDetailChanges() {
   state.recipes = state.recipes.map((r) => (r.id === data.id ? data : r));
   state.detailDraft = {
     ...state.detailDraft,
+    editingIngredients: false,
     ingredients: cleanedIngredients,
     instructions: cleanedInstructions,
   };
@@ -763,10 +879,56 @@ document.addEventListener('click', async (event) => {
       renderDetailOverlay();
       break;
     }
+    case 'cycle-ingredient-scale': {
+      if (!state.detailDraft) break;
+      const steps = [1, 2, 3, 0.5];
+      const current = Number(state.detailDraft.ingredientScale || 1);
+      const nextIdx = (steps.indexOf(current) + 1) % steps.length;
+      state.detailDraft.ingredientScale = steps[nextIdx];
+      renderDetailOverlay();
+      break;
+    }
+    case 'toggle-edit-ingredients':
+      if (!state.detailDraft) break;
+      if (state.detailDraft.ingredients.length === 0 && !state.detailDraft.editingIngredients) {
+        state.detailDraft.ingredients.push({ name: '', quantity: '1', unit: '' });
+        state.detailDraft.editingIngredients = true;
+      } else {
+        state.detailDraft.editingIngredients = !state.detailDraft.editingIngredients;
+      }
+      renderDetailOverlay();
+      break;
+    case 'toggle-ingredient-check': {
+      if (!state.detailDraft) break;
+      const idx = Number(target.dataset.index);
+      const checked = Array.isArray(state.detailDraft.checkedIngredients)
+        ? state.detailDraft.checkedIngredients
+        : [];
+      state.detailDraft.checkedIngredients = checked.includes(idx)
+        ? checked.filter((i) => i !== idx)
+        : [...checked, idx];
+      renderDetailOverlay();
+      break;
+    }
+    case 'edit-ingredient-row': {
+      if (!state.detailDraft) break;
+      const idx = Number(target.dataset.index);
+      state.detailDraft.editingIngredients = true;
+      renderDetailOverlay();
+      const nameInput = els.detailOverlay.querySelector(
+        `input[data-ing-field="name"][data-index="${idx}"]`,
+      );
+      if (nameInput) nameInput.focus();
+      break;
+    }
     case 'add-detail-ingredient':
       if (!state.detailDraft) break;
+      state.detailDraft.editingIngredients = true;
       state.detailDraft.ingredients.push({ name: '', quantity: '1', unit: '' });
       renderDetailOverlay();
+      break;
+    case 'extract-recipe-ingredients':
+      await handleExtractRecipeIngredients();
       break;
     case 'remove-detail-ingredient': {
       if (!state.detailDraft) break;
@@ -969,7 +1131,13 @@ document.addEventListener('submit', async (event) => {
     state.recipes = [data, ...state.recipes];
     closeModal();
     renderActiveView();
-    showToast('Recipe saved to All Recipes!');
+    const shouldAutoExtract = formData.get('auto_extract') === 'on';
+    if (shouldAutoExtract) {
+      openDetailOverlay(data.id);
+      await handleExtractRecipeIngredients();
+    } else {
+      showToast('Recipe saved to All Recipes!');
+    }
     return;
   }
 
