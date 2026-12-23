@@ -147,3 +147,54 @@ export function getExpiryStatus(dateStr) {
   if (days <= 3) return { state: 'soon', label: `Expires in ${days} days`, days };
   return { state: 'ok', label: `Exp: ${dateStr}`, days };
 }
+
+export function scaleQuantity(rawQty, factor = 1) {
+  const text = String(rawQty ?? '').trim();
+  if (!text || factor === 1) return text;
+
+  const parseNumeric = (str) => {
+    const mixed = str.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+    if (mixed) {
+      const whole = Number(mixed[1]);
+      const num = Number(mixed[2]);
+      const den = Number(mixed[3]);
+      return den ? whole + num / den : NaN;
+    }
+    const frac = str.match(/^(\d+)\/(\d+)$/);
+    if (frac) {
+      const num = Number(frac[1]);
+      const den = Number(frac[2]);
+      return den ? num / den : NaN;
+    }
+    if (/^\d+(\.\d+)?$/.test(str)) {
+      return Number(str);
+    }
+    return NaN;
+  };
+
+  const formatNumeric = (val) => {
+    const rounded = Math.round(val * 100) / 100;
+    const whole = Math.floor(rounded + 1e-6);
+    const rem = Math.round((rounded - whole) * 100) / 100;
+    const knownFractions = [
+      [0.25, '1/4'],
+      [0.33, '1/3'],
+      [0.5, '1/2'],
+      [0.67, '2/3'],
+      [0.75, '3/4'],
+    ];
+    for (const [f, label] of knownFractions) {
+      if (Math.abs(rem - f) < 0.03) {
+        return whole > 0 ? `${whole} ${label}` : label;
+      }
+    }
+    if (Math.abs(rounded - Math.round(rounded)) < 0.02) {
+      return String(Math.round(rounded));
+    }
+    return String(Number(rounded.toFixed(2)));
+  };
+
+  const numeric = parseNumeric(text);
+  if (Number.isNaN(numeric)) return text;
+  return formatNumeric(numeric * factor);
+}
