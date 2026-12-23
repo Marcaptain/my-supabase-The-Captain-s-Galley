@@ -260,17 +260,7 @@ export function renderAddVideoModalHtml() {
         <div id="detected-platform-preview" class="card-notes" style="margin-top:4px;">
           Platform: <span class="platform-pill">Web</span>
         </div>
-      </div>
-
-      <div class="field">
-        <label class="field-label" for="video-thumb-input">Thumbnail Photo URL (optional)</label>
-        <input
-          id="video-thumb-input"
-          class="input"
-          name="thumbnail_url"
-          type="url"
-          placeholder="Auto-filled from link or paste an image URL"
-        />
+        <input id="video-thumb-input" name="thumbnail_url" type="hidden" />
         <div id="video-thumb-preview" class="modal-thumb-preview hidden"></div>
       </div>
 
@@ -313,6 +303,18 @@ export function renderAddVideoModalHtml() {
             )
             .join('')}
         </div>
+      </div>
+
+      <div class="field" style="margin-top: 12px;">
+        <label class="cooked-toggle-label" style="font-size:0.86rem; padding:9px 12px;">
+          <input
+            class="galley-checkbox"
+            name="auto_extract"
+            type="checkbox"
+            checked
+          />
+          <span>&#10024; Auto-pull ingredients from video after saving</span>
+        </label>
       </div>
 
       <div style="margin-top: 16px; display:flex; gap:10px;">

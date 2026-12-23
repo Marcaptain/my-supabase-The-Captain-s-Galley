@@ -4,6 +4,7 @@ import {
   platformBadgeClass,
   isIngredientInPantry,
   getRecipeThumbnail,
+  scaleQuantity,
 } from '../utils.js';
 
 function renderStarsText(rating) {
@@ -120,7 +121,13 @@ export function renderFavouritesView(container, state) {
   `;
 }
 
-export function renderFavouriteDetailHtml(recipe, draft, pantryItems, activeTab = 'favourites') {
+export function renderFavouriteDetailHtml(
+  recipe,
+  draft,
+  pantryItems,
+  activeTab = 'favourites',
+  extractState = { loading: false, notice: '' },
+) {
   const safeUrl = sanitizeExternalUrl(recipe.url);
   const thumbUrl =
     sanitizeExternalUrl(draft.thumbnail_url) || getRecipeThumbnail(recipe);
@@ -167,17 +174,6 @@ export function renderFavouriteDetailHtml(recipe, draft, pantryItems, activeTab 
             : ''
         }
         <div class="field" style="margin-top:12px;">
-          <label class="field-label" for="detail-thumb-input">Thumbnail Photo URL</label>
-          <input
-            id="detail-thumb-input"
-            class="input"
-            type="url"
-            data-detail-field="thumbnail_url"
-            value="${escapeHtml(draft.thumbnail_url || '')}"
-            placeholder="https://... (optional food photo URL)"
-          />
-        </div>
-        <div class="field" style="margin-top:10px;">
           <label class="field-label" for="detail-notes-input">Notes</label>
           <textarea id="detail-notes-input" class="textarea" data-detail-field="notes" placeholder="Recipe notes, substitutions, or serving ideas...">${escapeHtml(draft.notes)}</textarea>
         </div>
@@ -244,56 +240,155 @@ export function renderFavouriteDetailHtml(recipe, draft, pantryItems, activeTab 
       </section>
 
       <section class="detail-section">
-        <div class="section-bar" style="margin-bottom:10px;">
-          <h3 style="margin:0;">Ingredients</h3>
-          <button class="btn btn-outline btn-sm" data-action="add-detail-ingredient" type="button">+ Add</button>
+        <div class="section-bar" style="margin-bottom:12px;">
+          <h3 style="margin:0; font-size:1.08rem;">Ingredients</h3>
+          <div class="ing-header-actions">
+            ${
+              ingredients.length > 0
+                ? `<button
+                    class="ing-pill-btn ${Number(draft.ingredientScale || 1) !== 1 ? 'active' : ''}"
+                    data-action="cycle-ingredient-scale"
+                    type="button"
+                    title="Scale ingredient quantities"
+                  >${Number(draft.ingredientScale || 1) === 1 ? 'Scale' : `Scale &bull; ${draft.ingredientScale}x`}</button>`
+                : ''
+            }
+            <button
+              class="ing-pill-btn ${draft.editingIngredients ? 'active' : ''}"
+              data-action="toggle-edit-ingredients"
+              type="button"
+            >${draft.editingIngredients ? 'Done' : ingredients.length > 0 ? 'Edit' : '+ Add'}</button>
+          </div>
         </div>
 
         ${
-          ingredients.length === 0
-            ? `<p class="card-notes" style="margin-bottom:10px;">No ingredients listed yet. Add ingredients below so you can send missing items to your Shopping List.</p>`
-            : ingredients
-                .map(
-                  (ing, idx) => `
-              <div class="editor-row" data-ing-index="${idx}">
-                <input
-                  class="input"
-                  type="text"
-                  data-ing-field="name"
-                  data-index="${idx}"
-                  value="${escapeHtml(ing.name)}"
-                  placeholder="Ingredient"
-                  aria-label="Ingredient name"
-                />
-                <input
-                  class="input"
-                  type="text"
-                  data-ing-field="quantity"
-                  data-index="${idx}"
-                  value="${escapeHtml(ing.quantity)}"
-                  placeholder="Qty"
-                  aria-label="Ingredient quantity"
-                />
-                <input
-                  class="input"
-                  type="text"
-                  data-ing-field="unit"
-                  data-index="${idx}"
-                  value="${escapeHtml(ing.unit)}"
-                  placeholder="Unit"
-                  aria-label="Ingredient unit"
-                />
+          recipe.url || draft.notes.trim()
+            ? `<div style="margin-bottom: 12px;">
                 <button
-                  class="icon-circle-btn danger"
-                  data-action="remove-detail-ingredient"
-                  data-index="${idx}"
+                  class="btn btn-brass btn-sm btn-full"
+                  data-action="extract-recipe-ingredients"
                   type="button"
-                  aria-label="Remove ingredient"
-                >&times;</button>
-              </div>
-            `,
-                )
-                .join('')
+                  ${extractState.loading ? 'disabled' : ''}
+                >
+                  ${
+                    extractState.loading
+                      ? '<span class="spinner"></span> Pulling Ingredients from Video...'
+                      : ingredients.length > 0
+                        ? '&#10024; Re-extract Ingredients from Video'
+                        : '&#10024; Pull Ingredients from Video'
+                  }
+                </button>
+                ${
+                  extractState.notice
+                    ? `<p class="card-notes" style="margin-top:8px; color:var(--amber-warn); font-weight:600;">${escapeHtml(extractState.notice)}</p>`
+                    : ''
+                }
+              </div>`
+            : ''
+        }
+
+        ${
+          ingredients.length === 0
+            ? `<p class="card-notes" style="margin-bottom:10px;">No ingredients listed yet. Tap <strong>Pull Ingredients from Video</strong> above or <strong>+ Add</strong> manually.</p>`
+            : draft.editingIngredients
+              ? `
+                ${ingredients
+                  .map(
+                    (ing, idx) => `
+                  <div class="editor-row" data-ing-index="${idx}">
+                    <input
+                      class="input"
+                      type="text"
+                      data-ing-field="name"
+                      data-index="${idx}"
+                      value="${escapeHtml(ing.name)}"
+                      placeholder="Ingredient"
+                      aria-label="Ingredient name"
+                    />
+                    <input
+                      class="input"
+                      type="text"
+                      data-ing-field="quantity"
+                      data-index="${idx}"
+                      value="${escapeHtml(ing.quantity)}"
+                      placeholder="Qty"
+                      aria-label="Ingredient quantity"
+                    />
+                    <input
+                      class="input"
+                      type="text"
+                      data-ing-field="unit"
+                      data-index="${idx}"
+                      value="${escapeHtml(ing.unit)}"
+                      placeholder="Unit"
+                      aria-label="Ingredient unit"
+                    />
+                    <button
+                      class="icon-circle-btn danger"
+                      data-action="remove-detail-ingredient"
+                      data-index="${idx}"
+                      type="button"
+                      aria-label="Remove ingredient"
+                    >&times;</button>
+                  </div>
+                `,
+                  )
+                  .join('')}
+                <button class="btn btn-outline btn-sm btn-full" data-action="add-detail-ingredient" type="button" style="margin-top:4px;">+ Add Ingredient Row</button>
+              `
+              : `
+                <div class="ing-checklist-card">
+                  ${ingredients
+                    .map((ing, idx) => {
+                      const scale = Number(draft.ingredientScale || 1);
+                      const scaledQty = scaleQuantity(ing.quantity, scale);
+                      const qtyUnit = [scaledQty, ing.unit].filter(Boolean).join(' ').trim();
+                      const isChecked =
+                        Array.isArray(draft.checkedIngredients) &&
+                        draft.checkedIngredients.includes(idx);
+                      const inPantry =
+                        ing.name.trim() && isIngredientInPantry(ing.name, pantryItems);
+
+                      return `
+                        <div class="ing-checklist-row ${isChecked ? 'is-checked' : ''}">
+                          <button
+                            class="ing-check-circle ${isChecked ? 'checked' : ''}"
+                            data-action="toggle-ingredient-check"
+                            data-index="${idx}"
+                            type="button"
+                            aria-label="Toggle ${escapeHtml(ing.name || 'ingredient')}"
+                          >${isChecked ? '&#10003;' : ''}</button>
+                          <div
+                            class="ing-row-text"
+                            data-action="toggle-ingredient-check"
+                            data-index="${idx}"
+                          >
+                            ${qtyUnit ? `<span class="ing-qty-accent">${escapeHtml(qtyUnit)}</span>` : ''}
+                            <span class="ing-name-text">${escapeHtml(ing.name || 'Unnamed ingredient')}</span>
+                            ${inPantry ? `<span class="ing-pantry-badge">In Pantry</span>` : ''}
+                          </div>
+                          <button
+                            class="ing-row-action-btn"
+                            data-action="edit-ingredient-row"
+                            data-index="${idx}"
+                            type="button"
+                            aria-label="Edit ${escapeHtml(ing.name || 'ingredient')}"
+                            title="Edit ingredient"
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <polyline points="17 1 21 5 17 9" />
+                              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                              <polyline points="7 23 3 19 7 15" />
+                              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                            </svg>
+                          </button>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+                <button class="btn btn-outline btn-sm btn-full" data-action="add-detail-ingredient" type="button" style="margin-top:10px;">+ Add Ingredient</button>
+              `
         }
 
         <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--cream-border);">
